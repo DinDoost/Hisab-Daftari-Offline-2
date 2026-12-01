@@ -18,6 +18,21 @@ button,input,select,textarea{font:inherit}
 .top{display:flex;align-items:center;justify-content:space-between;padding:16px 4px 12px}
 .top h1{font-size:19px;font-weight:700}
 .top .sp{width:42px;height:42px}
+.pin-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px 14px;margin-top:8px}
+.pin-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border:0;background:none;padding:12px 0;cursor:pointer;text-align:right;color:var(--text)}
+.pin-lbl{font-size:13px;font-weight:600}
+.pin-sw{position:relative;flex:none;width:42px;height:22px;border-radius:11px;background:#c5cbd6;transition:background .2s}
+.pin-sw i{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
+.pin-card .pin-sw.on{background:linear-gradient(135deg,#2fd27a,#12a150) !important;box-shadow:0 0 0 1px rgba(18,161,80,.25),0 3px 10px rgba(18,161,80,.35)}
+.pin-sw.on i{left:22px}
+.pin-chg{display:block;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:12px 0;text-align:right;font-size:13px;font-weight:600;color:var(--deep);cursor:pointer}
+.nbq-wrap{position:relative;flex:1;min-width:0;display:flex}
+.nbq-wrap input{flex:1;width:100%;padding-left:46px}
+.nbq-cnt{position:absolute;left:12px;top:50%;transform:translateY(-50%);min-width:26px;padding:2px 8px;border-radius:10px;background:var(--soft);color:var(--deep);font-size:13px;font-weight:700;text-align:center;direction:ltr;pointer-events:none;line-height:1.4}
+#nbq::-webkit-search-cancel-button{display:none}
+.cq-lbl{display:inline-flex;flex-direction:column;align-items:center;line-height:1.2}
+.cq-cnt{font-size:13px;margin-top:5px;font-weight:600;color:var(--muted);direction:ltr}
+
 .ic{background:none;border:0;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;cursor:pointer;color:var(--text)}
 button:focus-visible,input:focus-visible{outline:3px solid #b8bfc9;outline-offset:2px}
 .ic svg,.ico{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -1252,19 +1267,26 @@ function nbOnline(){
   return true;
 }
 function nbShort(t){ t = (t || '').split('\n')[0]; return t.length > 80 ? t.slice(0, 80) + '…' : t; }
+function nbNum(x){
+  const L = NY.filter(y => y.nb === x.nb).sort((p, q) => p.r - q.r);
+  const i = L.findIndex(y => y.id === x.id);
+  return i < 0 ? x.r : i + 1;
+}
 function nbRowsHTML(b){
   const q = NBQ.trim().toLowerCase();
+  const qd = q.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const qn = /^\d+$/.test(qd) ? parseInt(qd, 10) : 0;
   const all = NY.filter(x => x.nb === b.id);
   const L = all
     .filter(x => (!NBFROM || x.dt >= NBFROM) && (!NBTO || x.dt <= NBTO))
-    .filter(x => !q || (x.s || '').toLowerCase().includes(q) || (x.b || '').toLowerCase().includes(q))
-    .sort((x, y) => x.r - y.r);
+    .filter(x => !q || (x.s || '').toLowerCase().includes(q) || (x.b || '').toLowerCase().includes(q) || (qn && nbNum(x) === qn))
+    .sort((x, y) => (qn ? ((nbNum(y) === qn) - (nbNum(x) === qn)) : 0) || (x.r - y.r));
   if(!L.length) return `<p class="hint" style="margin:8px 4px">${all.length ? 'یادداشتی پیدا نشد.' : 'هنوز یادداشتی ثبت نشده است.'}</p>`;
   return L.map(x => {
     const open = NBEXP.has(x.id);
     return `<div class="lg-row nb-row">
       <div class="lg-main" data-a="nbNoteToggle" data-id="${esc(x.id)}" style="cursor:pointer">
-        <b>${x.r}. ${esc(x.s || 'بدون موضوع')}</b>
+        <b>${nbNum(x)}. ${esc(x.s || 'بدون موضوع')}</b>
         ${open ? `<p style="white-space:pre-wrap;line-height:1.9;margin:6px 0">${esc(x.b)}</p>` : `<span>${esc(nbShort(x.b))}</span>`}
         <small>${esc(x.dt)}</small>
       </div>
@@ -1308,7 +1330,7 @@ function renderNotebooks(m){
       </button>
     </div>` : ''}
     ${NBPICK ? '' : `    <div class="lg-bar">
-      <input id="nbq" type="search" placeholder="جستجو در موضوع یا متن..." value="${esc(NBQ)}">
+      <div class="nbq-wrap"><input id="nbq" type="search" placeholder="جستجو در موضوع یا متن..." value="${esc(NBQ)}"><span class="nbq-cnt">${NY.filter(x => x.nb === b.id).length}</span></div>
       <button type="button" class="ic" data-a="nbCalOpen" aria-label="فیلتر تاریخ">${ICON.cal}</button>
     </div>
     ${(NBFROM || NBTO) ? `<div class="hint" style="margin:8px 4px">یادداشت‌ها از ${esc(NBFROM || '…')} تا ${esc(NBTO || '…')} <button class="pbtn" data-a="nbClearDate"><span>نمایش همه</span></button></div>` : ''}
@@ -1509,6 +1531,32 @@ function renderNow(){
     return;
   }
 
+  if(V.view === 'soundPage'){
+    const isKey = V.snd === 'key';
+    const on = isKey ? keyMode() === 'on' : S.snSave !== false;
+    m.innerHTML = pageHead(isKey ? 'صدای کلیدها' : 'صدای ثبت و ویرایش', 'settings') + `
+      <div class="pin-card">
+        <button type="button" class="pin-row" data-a="soundToggle" data-v="${isKey ? 'key' : 'save'}" role="switch" aria-checked="${on}">
+          <span class="pin-lbl">${isKey ? 'فعال‌سازی صدای کلیدها' : 'فعال‌سازی صدای ثبت و ویرایش'}</span>
+          <span class="pin-sw ${on ? 'on' : ''}"${on ? ' style="background:linear-gradient(135deg,#2fd27a,#12a150) !important;box-shadow:0 0 0 1px rgba(18,161,80,.25),0 3px 10px rgba(18,161,80,.35)"' : ''}><i></i></span>
+        </button>
+      </div>`;
+    return;
+  }
+
+  if(V.view === 'pinPage'){
+    const on = !!S.pin;
+    m.innerHTML = pageHead('رمز ورود', 'settings') + `
+      <div class="pin-card">
+        <button type="button" class="pin-row" data-a="pinToggle" role="switch" aria-checked="${on}">
+          <span class="pin-lbl">فعال‌سازی قفل ورود به برنامه</span>
+          <span class="pin-sw ${on ? 'on' : ''}"${on ? ' style="background:linear-gradient(135deg,#2fd27a,#12a150) !important;box-shadow:0 0 0 1px rgba(18,161,80,.25),0 3px 10px rgba(18,161,80,.35)"' : ''}><i></i></span>
+        </button>
+        ${on ? '<button type="button" class="pin-chg" data-a="pinChange">تغییر پین کد</button>' : ''}
+      </div>`;
+    return;
+  }
+
   if(V.view === 'settings'){
     m.innerHTML = pageHead('تنظیمات', 'menu') + `
       <div class="st-page">
@@ -1516,9 +1564,9 @@ function renderNow(){
         ${BK_PANEL === 'ask' ? '<div style="background:#fff8e6;border:1px solid #e6c46a;border-radius:12px;padding:14px;margin:10px 0;line-height:2">با تأیید، پشتیبان‌گیری در پوشه دانلود انجام می‌شود.<br><button class="srow-b" style="margin-top:8px" onclick="runBackup()">تأیید</button> <button class="srow-b" style="margin-top:8px" onclick="bkClose()">انصراف</button></div>' : ''}
         <label class="srow-b off-restore" style="cursor:pointer;display:block;text-align:right"><span style="display:block;font-size:15px;font-weight:700">بازیابی</span><span style="display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:4px">آخرین بازیابی: ${offLastRestoreTxt()}</span><input type="file" id="off-file" accept="application/json,.json" style="display:none"></label>
         <button class="srow-b off-restore" onclick="showBackupAsk()" style="cursor:pointer;display:block;text-align:right"><span style="display:block;font-size:15px;font-weight:700">پشتیبان‌گیری</span><span style="display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:4px">آخرین پشتیبان‌گیری: ${offLastBackupTxt()}</span></button>
-        <button class="srow-b" data-a="keySoundOpen">صدای کلیدها: ${({on:'فعال', off:'خاموش'})[keyMode()]}</button>
-        <button class="srow-b" data-a="saveSoundOpen">صدای ثبت و ویرایش: ${S.snSave === false ? 'خاموش' : 'فعال'}</button>
-        ${S.pin ? '<button class="srow-b" data-a="pinToggle">غیرفعال کردن پین</button><button class="srow-b" data-a="pinChange">تغییر پین</button>' : '<button class="srow-b" data-a="pinActivate">فعال کردن پین</button>'}
+        <button class="srow-b" data-a="soundPageOpen" data-v="key">صدای کلیدها: ${({on:'فعال', off:'خاموش'})[keyMode()]}</button>
+        <button class="srow-b" data-a="soundPageOpen" data-v="save">صدای ثبت و ویرایش: ${S.snSave === false ? 'خاموش' : 'فعال'}</button>
+        <button class="srow-b" data-a="pinPageOpen">پین کد امنیتی: ${S.pin ? 'فعال' : 'غیرفعال'}</button>
         <div class="srow-b" style="cursor:default;display:block;text-align:right"><span style="display:block;font-size:15px;font-weight:700">آخرین بروزرسانی برنامه</span><span style="display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:4px">${appBuildTxt()}</span></div>
         ${storageRowsHTML()}
       </div>
@@ -2241,7 +2289,7 @@ function partySection(p){
     </div>
     <div class="opt-list" style="margin:14px 0 8px"><button class="opt ledger-open" data-a="ledgerOpen"><span>دخل و خرج شخصی</span><span class="sub">${ICON.chev}</span></button></div>
     
-    <div class="cq-wrap"><span class="cq-lbl">مشتریان</span><div class="cq-field"><input id="cq" type="search" inputmode="${CQMODE}" placeholder="جستجوی نام یا شماره تلفن..." value="${esc(V.q)}"><button type="button" class="cq-mode" id="cqMode" aria-label="${CQMODE === 'numeric' ? 'کیبورد عددی فعال است' : 'کیبورد متنی فعال است'}">${CQMODE === 'numeric' ? '۱۲۳' : 'abc'}</button></div></div>
+    <div class="cq-wrap"><span class="cq-lbl">مشتریان<small class="cq-cnt">${p.c.filter(c => !isArch(c)).length}</small></span><div class="cq-field"><input id="cq" type="search" inputmode="${CQMODE}" placeholder="جستجوی نام یا شماره تلفن..." value="${esc(V.q)}"><button type="button" class="cq-mode" id="cqMode" aria-label="${CQMODE === 'numeric' ? 'کیبورد عددی فعال است' : 'کیبورد متنی فعال است'}">${CQMODE === 'numeric' ? '۱۲۳' : 'abc'}</button></div></div>
     <div class="list">
       ${custs.length ? custs.map(c => {
         const b = custBal(c), col = colorFor(c.n);
@@ -3994,6 +4042,21 @@ document.addEventListener('click', async e => {
     case 'pinActivate': pinActivate(); break;
     case 'pinDisable': pinDisable(); break;
     case 'pinChange': pinChange(); break;
+    case 'pinPageOpen': goTo({view:'pinPage'}); break;
+    case 'soundPageOpen': goTo({view:'soundPage', snd: el.dataset.v}); break;
+    case 'soundToggle': {
+      if(el.dataset.v === 'key'){
+        const nm = keyMode() === 'on' ? 'off' : 'on';
+        S.keyMode = nm; S.snd = nm !== 'off'; save();
+        try{ localStorage.setItem('hesab-keymode-dev', nm); }catch(e){}
+        if(nm === 'on') softTone(480, 640, 0.22, 'sine');
+      }else{
+        S.snSave = S.snSave === false; save();
+        try{ localStorage.setItem('hesab-snsave-dev', S.snSave ? 'on' : 'off'); }catch(e){}
+        if(S.snSave) playBell();
+      }
+      render(); break;
+    }
     case 'pinToggle': pinToggle(); break;
     case 'lkAbort': LK.locked = false; LK.fromSettings = false; LK.buf = ''; LK.newPin = ''; LK.err = ''; renderLock(); render(); break;
     case 'lkForgot': lkForgot(); break;
@@ -4201,14 +4264,14 @@ document.addEventListener('click', async e => {
     case 'nbNoteView': {
       const x = NY.find(n => n.id === el.dataset.id);
       if(!x) break;
-      openSheet(sheetHead(`${x.r}. ${esc(x.s || 'بدون موضوع')}`) + `
+      openSheet(sheetHead(`${nbNum(x)}. ${esc(x.s || 'بدون موضوع')}`) + `
         <small style="color:var(--muted)">${esc(x.dt)}</small>
         <p style="white-space:pre-wrap;line-height:1.9;margin:12px 4px">${esc(x.b)}</p>`); break;
     }
     case 'nbNoteMenu': {
       const x = NY.find(n => n.id === el.dataset.id);
       if(!x) break;
-      openSheet(sheetHead(`${x.r}. ${esc(x.s || 'بدون موضوع')}`) + `<div class="opt-list">
+      openSheet(sheetHead(`${nbNum(x)}. ${esc(x.s || 'بدون موضوع')}`) + `<div class="opt-list">
         <button class="opt" data-a="nbNoteEdit" data-id="${esc(x.id)}"><span>ویرایش</span></button>
         <button class="opt" data-a="nbNoteDelOpen" data-id="${esc(x.id)}"><span>حذف</span></button>
       </div>`); break;
