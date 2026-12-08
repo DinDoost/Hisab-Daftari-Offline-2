@@ -574,26 +574,8 @@ body:has(#main > .list), body:has(#main > .lg-scroll), body:has(#main > #nbRows)
 var BK_PANEL = '';
 const KEY = 'hesab-offline-v1';
 const OFFLINE_BUILD = true;
-/* تاریخ آخرین بروزرسانی برنامه؛ هر بار که فایل تغییر می‌کند این مقدار هم عوض می‌شود */
-const APP_BUILD_AT = '2026-11-25T06:00:00+03:30';
-/* وقتی نسخهٔ جدید APK نصب شود، یک بار پیام سبز بالای صفحه نشان داده می‌شود */
-function showBuildBanner(text){
-  let box = document.getElementById('buildBanner');
-  if(!box){ box = document.createElement('div'); box.id = 'buildBanner'; document.body.appendChild(box); }
-  box.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:999;background:#1e9e62;color:#fff;padding:14px 16px;text-align:center;font:600 15px Vazirmatn,Tahoma,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.2)';
-  box.textContent = text;
-  setTimeout(() => box.remove(), 5000);
-}
-function checkBuildBanner(){
-  try{
-    const seen = localStorage.getItem('hesab-build-seen');
-    if(seen !== APP_BUILD_AT){
-      if(seen) showBuildBanner('برنامه با نسخهٔ جدید بروز شد');
-      localStorage.setItem('hesab-build-seen', APP_BUILD_AT);
-    }
-  }catch(e){}
-}
-/* مصرف سقف داخلی: جمع داده‌های برنامه (مشتری‌ها، تراکنش‌ها، طرف حساب‌ها، دخل و خرج، دفترچه‌ها و یادداشت‌ها) */
+
+  /* مصرف سقف داخلی: جمع داده‌های برنامه (مشتری‌ها، تراکنش‌ها، طرف حساب‌ها، دخل و خرج، دفترچه‌ها و یادداشت‌ها) */
 function bytesOfVal(v){ try{ return new Blob([typeof v === 'string' ? v : JSON.stringify(v)]).size; }catch(e){ return 0; } }
 function storageRowsHTML(){
   let total = 0;
@@ -605,11 +587,7 @@ function storageRowsHTML(){
     <div><span style="display:block;font-size:15px;font-weight:700">مصرف سقف داخلی</span><span style="display:block;font-size:12px;color:var(--muted);margin-top:4px">همهٔ تراکنش‌ها، مشتری‌ها، طرف حساب‌ها، دخل و خرج و یادداشت‌ها</span></div>
     <b style="font-size:16px;white-space:nowrap">${kb} کیلوبایت</b>
   </div>
-  <button class="srow-b" onclick="render();showBuildBanner('مصرف سقف داخلی به‌روز شد')" style="cursor:pointer;display:block;text-align:center;margin-top:8px"><span style="font-size:14px;font-weight:700">به‌روزرسانی مصرف</span></button>`;
-}
-function appBuildTxt(){
-  try{ return new Date(APP_BUILD_AT).toLocaleString('fa-IR-u-ca-persian', { year:'numeric', month:'long', day:'numeric', hour:'2-digit', minute:'2-digit' }); }
-  catch(e){ return APP_BUILD_AT; }
+  <button class="srow-b" onclick="render()" style="cursor:pointer;display:block;text-align:center;margin-top:8px"><span style="font-size:14px;font-weight:700">به‌روزرسانی مصرف</span></button>`;
 }
 const supabaseClient = null;
 let cloudUser = null, cloudReady = false, cloudSyncTimer = null;
@@ -1148,6 +1126,20 @@ function custMatch(c, q){
 }
 function findParty(id){ return S.parties.find(p => p.id === id); }
 function findCust(pid, cid){ const p = findParty(pid); return p && p.c.find(c => c.id === cid); }
+let LGPID = null;
+function lgBase(id){ id = String(id); const i = id.indexOf('~'); return i > 0 ? id.slice(i + 1) : id; }
+function lgOwner(x){
+  const id = String(x.id), i = id.indexOf('~');
+  if(i > 0) return id.slice(0, i);
+  const f = (S.parties || [])[0];
+  return f ? f.id : '';
+}
+function lgPid(){
+  if(LGPID && findParty(LGPID)) return LGPID;
+  const p = findParty(V.openId) || (S.parties || [])[0];
+  return p ? p.id : '';
+}
+function lgList(){ const pid = lgPid(); return (S.ledger || []).filter(x => lgOwner(x) === pid); }
 /* بایگانی: فهرست شناسه مشتری‌های بایگانی‌شده، فقط روی همین گوشی ذخیره می‌شود */
 function isArch(c){ return (S.archIds || []).includes(c.id); }
 function setArchived(id, on){
@@ -1475,7 +1467,7 @@ function renderNow(){
 
   if(V.view === 'ledger'){
     if(!Array.isArray(S.ledger)) S.ledger = [];
-    const L = S.ledger.slice().sort((x, y) => (y.ts || 0) - (x.ts || 0));
+    const L = lgList().slice().sort((x, y) => (y.ts || 0) - (x.ts || 0));
     const inc = L.filter(x => x.type === 'in').reduce((s, x) => s + x.a, 0);
     const exp = L.filter(x => x.type === 'out').reduce((s, x) => s + x.a, 0);
     const rest = inc - exp;
@@ -1524,6 +1516,7 @@ function renderNow(){
   if(V.view === 'ledgerMenu'){
     m.innerHTML = pageHead('دخل و خرج', 'ledger') + `
       <div class="tx-page">
+        <button class="pbtn cm-btn" data-a="lgMove">${ICON.arch}<span>انتقال به حساب دیگر</span></button>
         <button class="pbtn del cm-btn" data-a="ledgerDelAll">${ICON.trash}<span>حذف همه تراکنش‌ها</span></button>
         <button class="pbtn lg-cur-open" data-a="lgCurOpen"><span>مبلغ: ${CURS[lgCurKey()]}</span><span>${V.lgOpen ? '▴' : '▾'}</span></button>
         ${V.lgOpen ? `<div class="lg-cur-list">${Object.keys(CURS).map(k => `<button type="button" class="lg-cur-row ${lgCurKey() === k ? 'on' : ''}" data-a="lgCur" data-v="${k}"><span class="lg-dot">${lgCurKey() === k ? '✓' : ''}</span><span>${CURS[k]}</span></button>`).join('')}</div>` : ''}
@@ -1567,7 +1560,6 @@ function renderNow(){
         <button class="srow-b" data-a="soundPageOpen" data-v="key">صدای کلیدها: ${({on:'فعال', off:'خاموش'})[keyMode()]}</button>
         <button class="srow-b" data-a="soundPageOpen" data-v="save">صدای ثبت و ویرایش: ${S.snSave === false ? 'خاموش' : 'فعال'}</button>
         <button class="srow-b" data-a="pinPageOpen">پین کد امنیتی: ${S.pin ? 'فعال' : 'غیرفعال'}</button>
-        <div class="srow-b" style="cursor:default;display:block;text-align:right"><span style="display:block;font-size:15px;font-weight:700">آخرین بروزرسانی برنامه</span><span style="display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:4px">${appBuildTxt()}</span></div>
         ${storageRowsHTML()}
       </div>
       </div>
@@ -1631,6 +1623,7 @@ function renderNow(){
         <button class="pbtn cm-btn" data-a="cMenuEdit" ${ids}>${ICON.edit}<span>ویرایش</span></button>
         <button class="pbtn del cm-btn" data-a="cDelTx" ${ids}>${ICON.trash}<span>حذف همه تراکنش‌ها</span></button>
         <button class="pbtn del cm-btn" data-a="cDel" ${ids}>${ICON.trash}<span>حذف مشتری</span></button>
+        <button class="pbtn cm-btn" data-a="cMove" ${ids}>${ICON.arch}<span>انتقال به حساب دیگر</span></button>
         ${isArch(c) ? '' : `<button class="pbtn cm-btn" data-a="cArch" ${ids}>${ICON.arch}<span>انتقال به بایگانی</span></button>`}
         ${isArch(c) ? `<button class="pbtn cm-btn" data-a="cUnarch" ${ids}>${ICON.arch}<span>خارج از بایگانی</span></button>` : ''}
       </div>`;
@@ -2521,6 +2514,38 @@ function renderLock(){
     </div>`;
   LK.shake = false;
 }
+/* قفل خودکار: با خاموش شدن صفحه، خروج از برنامه یا رفتن به برنامه/تب دیگر، اگر پین فعال باشد دوباره پین خواسته می‌شود.
+   فقط وقتی برنامه خودش گالری/فایل یا اشتراک‌گذاری باز می‌کند (که صفحه موقتاً پنهان می‌شود) قفل نمی‌شود. */
+let LOCK_SKIP_UNTIL = 0;
+function lockSkip(ms){ LOCK_SKIP_UNTIL = Date.now() + (ms || 120000); }
+(function(){
+  try{
+    const oc = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function(){ if(this.type === 'file') lockSkip(); return oc.apply(this, arguments); };
+    if(navigator.share){
+      const os = navigator.share.bind(navigator);
+      navigator.share = function(){ lockSkip(); return os.apply(null, arguments); };
+    }
+  }catch(e){}
+  document.addEventListener('click', e => {
+    const t = e.target;
+    if(t && t.closest && t.closest('input[type=file], label[for]')){
+      const l = t.closest('label[for]');
+      const inp = t.closest('input[type=file]') || (l && document.getElementById(l.htmlFor));
+      if(inp && inp.type === 'file') lockSkip();
+    }
+  }, true);
+})();
+function lockNow(){
+  if(!S.pin || LK.locked) return;
+  if(Date.now() < LOCK_SKIP_UNTIL) return;
+  LK.locked = true; LK.mode = 'unlock'; LK.buf = ''; LK.err = ''; LK.fromSettings = false;
+  LK.f.mail = S.email || LK.f.mail;
+  window.__hisabUnlocked = false;
+  try{ renderLock(); render(); }catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if(document.hidden) lockNow(); });
+window.addEventListener('pagehide', () => { lockNow(); });
 function lkUnlock(){
   startLive();
   try{ sessionStorage.setItem('hisab_unlocked', '1'); }catch(e){}
@@ -2769,6 +2794,25 @@ async function lkForgotOld(){
 }
 
 /* ---------- sheets ---------- */
+/* ---------- انتقال به طرف حساب دیگر (مشتری یا دخل و خرج) ---------- */
+let MV = null;   /* { kind:'cust'|'ledger', pid, cid, to } */
+function mvHTML(){
+  const src = findParty(MV.pid);
+  const c = MV.kind === 'cust' && src ? findCust(src.id, MV.cid) : null;
+  const others = (S.parties || []).filter(x => x.id !== MV.pid);
+  const dst = MV.to ? findParty(MV.to) : null;
+  const title = 'انتقال به حساب دیگر';
+  if(!src || (MV.kind === 'cust' && !c)) return sheetHead(title) + '<p class="hint">مورد انتقال پیدا نشد.</p>';
+  if(!others.length) return sheetHead(title) + '<p class="hint">طرف حساب دیگری وجود ندارد. اول یک طرف حساب دیگر اضافه کنید.</p>';
+  const rows = '<div class="rd-list">' + others.map(x => `<button type="button" class="rd-row" data-a="mvPick" data-v="${x.id}"><span class="rd-c ${MV.to === x.id ? 'on' : ''}"></span><span>${esc(x.n)}</span></button>`).join('') + '</div>';
+  let msg = '<p class="hint">طرف حسابی را که می‌خواهید به آن منتقل شود انتخاب کنید.</p>';
+  if(dst){
+    const what = MV.kind === 'cust' ? `مشتری <b>${esc(c.n)}</b>` : `همه دخل و خرج <b>${esc(src.n)}</b>`;
+    const curNote = (MV.kind === 'cust' && (src.cur || 'toman') !== (dst.cur || 'toman')) ? '<br><small>توجه: واحد مبلغ این دو طرف حساب فرق دارد؛ مبلغ‌ها تغییری نمی‌کنند.</small>' : '';
+    msg = `<p class="hint">${what} از دفتر <b>${esc(src.n)}</b> به حساب <b>${esc(dst.n)}</b> منتقل می‌شود.${curNote}</p>`;
+  }
+  return sheetHead(title) + rows + msg + `<button class="btn pri-btn" data-a="mvDo" ${dst ? '' : 'disabled'}>تأیید انتقال</button>`;
+}
 function openSheet(html){
   const ovEl = document.getElementById('ov');
   document.getElementById('sheet').innerHTML = html;
@@ -3139,7 +3183,7 @@ function lgShareHTML(){
       </div>`;
 }
 function lgRowsForShare(){
-  const L = (S.ledger || []).slice().sort((x, y) => (y.ts || 0) - (x.ts || 0));
+  const L = lgList().slice().sort((x, y) => (y.ts || 0) - (x.ts || 0));
   return ledgerRows(L);
 }
 function lgSums(rows){
@@ -3868,7 +3912,7 @@ document.addEventListener('click', async e => {
   switch(a){
     case 'menu': goTo({view:'menu'}); break;
     case 'openSettings': SUI.curOpen = false; goTo({view:'settings'}); break;
-    case 'ledgerOpen': LG = { type:'out', amt:'', desc:'', date:todayStr(), hh:new Date().getHours(), mm:new Date().getMinutes(), err:'', editId:null, sel:null }; goTo({view:'ledger'}); break;
+    case 'ledgerOpen': LGPID = (findParty(V.openId) || S.parties[0] || {}).id || null; LG = { type:'out', amt:'', desc:'', date:todayStr(), hh:new Date().getHours(), mm:new Date().getMinutes(), err:'', editId:null, sel:null }; goTo({view:'ledger'}); break;
     case 'ledgerMenu': goTo({view:'ledgerMenu'}); break;
     case 'lgFilter': LGF = el.dataset.v; render(); break;
     case 'ledgerDelAll': openSheet(SHEETS.confirmDel('ledgerAll', '', null, null, null)); break;
@@ -3924,7 +3968,7 @@ document.addEventListener('click', async e => {
       if(LGBUSY) break;
       LGBUSY = true;
       el.classList.add('busy');
-      const lgEditId = LG.editId, lgNewId = uid(), lgNow = Date.now();
+      const lgEditId = LG.editId, lgNewId = (lgPid() ? lgPid() + '~' : '') + uid(), lgNow = Date.now();
       const lgWasEdit = !!(lgEditId && S.ledger.find(x => x.id === lgEditId));
       lastLedgerErr = ''; ledgerStrict = true;
       let lgOk = false;
@@ -4354,7 +4398,7 @@ document.addEventListener('click', async e => {
       if(act === 'ledgerAll'){
         lastLedgerErr = ''; ledgerStrict = true;
         let aOk = false;
-        try{ aOk = await commitWrite(() => { S.ledger = []; }, 'همه تراکنش‌های دخل و خرج حذف شد', null); }
+        try{ const pidAll = lgPid(); aOk = await commitWrite(() => { S.ledger = (S.ledger || []).filter(x => lgOwner(x) !== pidAll); }, 'همه تراکنش‌های دخل و خرج حذف شد', null); }
         finally{ ledgerStrict = false; }
         if(!aOk){ if(lastLedgerErr) showToast('حذف آنلاین ناموفق: ' + lastLedgerErr); return; }
         LG = ledgerFresh(); LGF = 'all';
@@ -4495,6 +4539,41 @@ document.addEventListener('click', async e => {
         back('f-name', n); back('f-phone', ph); back('f-ds', ds); back('f-code', ac);
       }
       break;
+    }
+    case 'cMove':
+      if(!p || !c) break;
+      MV = { kind:'cust', pid:p.id, cid:c.id, to:null }; openSheet(mvHTML()); break;
+    case 'lgMove': {
+      const lp = lgPid();
+      if(!lgList().length){ showToast('دخل و خرجی برای انتقال نیست'); break; }
+      MV = { kind:'ledger', pid:lp, cid:null, to:null }; openSheet(mvHTML()); break;
+    }
+    case 'mvPick':
+      if(!MV) break;
+      MV.to = el.dataset.v; openSheet(mvHTML()); break;
+    case 'mvDo': {
+      if(!MV || !MV.to || el.disabled) break;
+      const mv = MV, src = findParty(mv.pid), dst = findParty(mv.to);
+      if(!src || !dst || src.id === dst.id) break;
+      if(mv.kind === 'cust'){
+        const cc = findCust(src.id, mv.cid);
+        if(!cc) break;
+        if(!await commitWrite(() => {
+          src.c = src.c.filter(x => x.id !== cc.id);
+          if(!dst.c.some(x => x.id === cc.id)) dst.c.push(cc);
+        }, 'مشتری منتقل شد', el)) break;
+        MV = null; closeSheet();
+        goTo({view:'list', openId:src.id}, true);
+        break;
+      }
+      const okL = await commitWrite(() => {
+        (S.ledger || []).forEach(x => { if(lgOwner(x) === src.id) x.id = dst.id + '~' + lgBase(x.id); });
+      }, 'دخل و خرج منتقل شد', el);
+      if(!okL) break;
+      MV = null; LG = ledgerFresh(); LGEXP.clear();
+      closeSheet();
+      V = { view:'ledger' }; history.replaceState({v:V}, '');
+      render(); break;
     }
     case 'cArch': openSheet(SHEETS.archConfirm(p, c, true)); break;
     case 'cUnarch': openSheet(SHEETS.archConfirm(p, c, false)); break;
@@ -5000,7 +5079,6 @@ document.getElementById('intro-go').addEventListener('click', function(){
   document.getElementById('intro').classList.add('hidden');
   window.scrollTo(0,0);
 });
-setTimeout(checkBuildBanner, 1500);
 </script>
 </body>
 </html>
