@@ -2371,7 +2371,7 @@ function partySection(p){
       </section>
       ${on ? `<div class="lp-acts hero-acts"><button class="lp-btn" data-a="lpEdit" data-k="party" data-p="${p.id}" aria-label="ویرایش">${ICON.edit}</button></div>` : ''}
     </div>
-    <div class="opt-list" style="margin:14px 0 8px"><button class="opt ledger-open" data-a="ledgerOpen"><span>دخل و خرج شخصی</span><span class="sub">${ICON.chev}</span></button></div>
+    <div class="opt-list" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 8px"><button class="opt ledger-open" data-a="ledgerOpen"><span>دخل و خرج شخصی</span><span class="sub">${ICON.chev}</span></button><button class="opt" data-a="nbListOpen"><span>دفتر یادداشت‌ها</span><span class="sub">${ICON.chev}</span></button></div>
     
     <div class="cq-wrap"><span class="cq-lbl">مشتریان<small class="cq-cnt">${p.c.filter(c => !isArch(c)).length}</small></span><div class="cq-field"><input id="cq" type="search" inputmode="${CQMODE}" placeholder="جستجوی نام یا شماره تلفن..." value="${esc(V.q)}"><button type="button" class="cq-mode" id="cqMode" aria-label="${CQMODE === 'numeric' ? 'کیبورد عددی فعال است' : 'کیبورد متنی فعال است'}">${CQMODE === 'numeric' ? '۱۲۳' : 'abc'}</button></div></div>
     <div class="list">
@@ -2406,7 +2406,6 @@ function renderMain(m){
       <button class="title-btn" data-a="togglePick">${esc(title)} <span class="caret">${V.pick ? '▴' : '▾'}</span></button>
       ${p ? `<button class="arch-hd" data-a="archOpen" data-p="${p.id}">بایگانی</button>` : '<span class="sp"></span>'}
     </header>
-    ${V.pick ? '' : `<div class="opt-list" style="margin:0 0 10px"><button class="opt" data-a="nbListOpen"><span>دفتر یادداشت‌ها</span><span class="sub">${ICON.chev}</span></button></div>`}
     ${(V.pick || !p) ? pickRow(p) : ''}
     ${V.search ? `<div class="search"><input id="q" type="search" placeholder="جستجوی مشتری..." value="${esc(V.q)}"></div>` : ''}
     ${V.pick ? '' : (p ? partySection(p) : `<div class="empty">هنوز طرف حسابی ثبت نشده.<br>با دکمه ▾ کنار عنوان، اولین طرف حساب را اضافه کنید.</div>`)}
