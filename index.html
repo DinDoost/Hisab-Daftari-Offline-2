@@ -522,6 +522,11 @@ body:has(#main > .list), body:has(#main > .lg-scroll), body:has(#main > #nbRows)
 #main:has(> .list) .cq-wrap input#cq{border:1.5px solid var(--pri) !important}
 /* خط دور قالب «دخل و خرج شخصی» به رنگ اصلی برنامه */
 #main .opt.ledger-open{border:1.5px solid var(--pri) !important}
+#main .opt-list.lg-nb-row{flex-direction:row !important;gap:8px !important}
+#main .lg-nb-row .opt.ledger-open{flex:1 1 0;min-width:0;white-space:nowrap;padding:11px 12px !important;font-size:15px !important;gap:6px}
+#main .lg-nb-row .opt.ledger-open>span:first-child{overflow:hidden;text-overflow:ellipsis}
+#main .lg-nb-row .opt.ledger-open .sub{flex:none}
+#main .lg-nb-row .opt.ledger-open .sub svg{width:18px !important;height:18px !important}
 .arch-hd{border:1.5px solid var(--pri);background:#fff;color:var(--text);border-radius:16px;padding:8px 16px;line-height:1.3;font-family:inherit;font-weight:700;font-size:15px;cursor:pointer;white-space:nowrap;flex:none}
 .arch-lbl{display:flex;align-items:center;justify-content:center;border:1.5px solid var(--pri);background:#fff;color:var(--text);border-radius:16px;padding:14px 16px;margin:12px 0 6px;font-weight:700;font-size:16px;min-height:54px}
 .lg-cur-list{display:flex;flex-direction:column;gap:10px;margin-top:4px}
@@ -924,6 +929,13 @@ function load(){
   return d;
 }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} queueCloudSync(); queueSettingsSync(); }
+/* اگر هیچ طرف حسابی نباشد، یک طرف حساب پیش‌فرض خودکار ساخته می‌شود تا دخل و خرج و یادداشت‌ها جا داشته باشند */
+const DEFAULT_PARTY_NAME = 'حساب شخصی';
+function ensureDefaultParty(d){
+  if(!d || !Array.isArray(d.parties)) return d;
+  if(!d.parties.length){ d.parties.push({ id:uid(), n:DEFAULT_PARTY_NAME, c:[], cur:d.cur || 'toman' }); }
+  return d;
+}
 const NET_MSG = 'اینترنت قطع است. به اینترنت وصل شوید و دوباره انجام دهید، یا اینترنت خود را بررسی کنید.';
 let toastTimer = null;
 function showToast(message, ok){
@@ -965,7 +977,7 @@ async function commitWrite(mutate, okMsg, btn){
     return true;
   } finally { WRITING = false; if(btn) btn.classList.remove('busy'); }
 }
-let S = load();
+let S = ensureDefaultParty(load());
 let V = { view:'list', openId:null, custId:null, search:false, q:'' };
 let TXQ = '', TXQ_CID = null;   /* جستجوی شرح مبلغ داخل صفحه مشتری */
 let CF = { from:null, to:null, type:'all' };   /* فیلتر تاریخ تراکنش‌های مشتری، مثل فیلتر یادداشت‌ها */
@@ -1451,7 +1463,6 @@ function renderNow(){
     m.innerHTML = pageHead('منو', 'list') + `
       <div class="opt-list">
         <button class="opt" data-a="openSettings"><span>تنظیمات</span><span class="sub">${ICON.chev}</span></button>
-        <button class="opt" data-a="nbListOpen"><span>دفتر یادداشت‌ها</span><span class="sub">${ICON.chev}</span></button>
       </div>`;
     return;
   }
@@ -2280,7 +2291,7 @@ function partySection(p){
       </section>
       ${on ? `<div class="lp-acts hero-acts"><button class="lp-btn" data-a="lpEdit" data-k="party" data-p="${p.id}" aria-label="ویرایش">${ICON.edit}</button></div>` : ''}
     </div>
-    <div class="opt-list" style="margin:14px 0 8px"><button class="opt ledger-open" data-a="ledgerOpen"><span>دخل و خرج شخصی</span><span class="sub">${ICON.chev}</span></button></div>
+    <div class="opt-list lg-nb-row" style="margin:14px 0 8px"><button class="opt ledger-open" data-a="ledgerOpen"><span>دخل و خرج شخصی</span><span class="sub">${ICON.chev}</span></button><button class="opt ledger-open" data-a="nbListOpen"><span>دفتر یادداشت‌ها</span><span class="sub">${ICON.chev}</span></button></div>
     
     <div class="cq-wrap"><span class="cq-lbl">مشتریان<small class="cq-cnt">${p.c.filter(c => !isArch(c)).length}</small></span><div class="cq-field"><input id="cq" type="search" inputmode="${CQMODE}" placeholder="جستجوی نام یا شماره تلفن..." value="${esc(V.q)}"><button type="button" class="cq-mode" id="cqMode" aria-label="${CQMODE === 'numeric' ? 'کیبورد عددی فعال است' : 'کیبورد متنی فعال است'}">${CQMODE === 'numeric' ? '۱۲۳' : 'abc'}</button></div></div>
     <div class="list">
